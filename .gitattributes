@@ -1,0 +1,11 @@
+* text=auto
+*.sh text eol=lf
+*.py text eol=lf
+*.cpp text eol=lf
+*.h text eol=lf
+*.patch text eol=lf
+*.md text eol=lf
+*.hwdb text eol=lf
+*.rules text eol=lf
+*.service.in text eol=lf
+*.desktop text eol=lf

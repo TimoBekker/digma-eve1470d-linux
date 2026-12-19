@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Plasma Keyboard (layout sync)
+Exec=/usr/local/bin/plasma-keyboard-layoutsync
+Type=Application
+X-KDE-Wayland-VirtualKeyboard=true
+Icon=input-keyboard-virtual
+NoDisplay=true

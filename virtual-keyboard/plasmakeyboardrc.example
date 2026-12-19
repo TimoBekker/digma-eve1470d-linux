@@ -1,0 +1,5 @@
+# Example ~/.config/plasmakeyboardrc for English (US) + Russian layouts.
+# Adjust the list to match the XKB layouts you use, and restart the virtual
+# keyboard (or log out/in) after changing it.
+[General]
+enabledLocales=en_US,ru_RU

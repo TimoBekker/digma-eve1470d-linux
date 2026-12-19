@@ -1,0 +1,245 @@
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 9db584f..f9d83e9 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -16,6 +16,8 @@ qt_add_dbus_interfaces(dbusinterface_SRCS
+ 
+ target_sources(plasma-keyboard PRIVATE
+     main.cpp
++    layoutsync.cpp
++    layoutsync.h
+     inputlisteneritem.cpp
+     inputlisteneritem.h
+     inputmethod.cpp
+diff --git a/src/layoutsync.cpp b/src/layoutsync.cpp
+new file mode 100644
+index 0000000..fa1ac60
+--- /dev/null
++++ b/src/layoutsync.cpp
+@@ -0,0 +1,129 @@
++// SPDX-FileCopyrightText: 2026 EVE 1470D Linux contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++#include "layoutsync.h"
++
++#include <QDBusArgument>
++#include <QDBusConnection>
++#include <QDBusMessage>
++#include <QDebug>
++#include <QHash>
++
++namespace
++{
++constexpr auto s_service = "org.kde.keyboard";
++constexpr auto s_path = "/Layouts";
++constexpr auto s_interface = "org.kde.KeyboardLayouts";
++}
++
++LayoutSync::LayoutSync(QObject *parent)
++    : QObject(parent)
++{
++    auto bus = QDBusConnection::sessionBus();
++    bus.connect(QString::fromLatin1(s_service),
++                QString::fromLatin1(s_path),
++                QString::fromLatin1(s_interface),
++                QStringLiteral("layoutChanged"),
++                this,
++                SLOT(onLayoutChanged(uint)));
++    bus.connect(QString::fromLatin1(s_service),
++                QString::fromLatin1(s_path),
++                QString::fromLatin1(s_interface),
++                QStringLiteral("layoutListChanged"),
++                this,
++                SLOT(onLayoutListChanged()));
++    refresh();
++}
++
++void LayoutSync::refresh()
++{
++    QDBusConnection bus = QDBusConnection::sessionBus();
++
++    QDBusMessage listRequest = QDBusMessage::createMethodCall(QString::fromLatin1(s_service),
++                                                              QString::fromLatin1(s_path),
++                                                              QString::fromLatin1(s_interface),
++                                                              QStringLiteral("getLayoutsList"));
++    QDBusMessage listReply = bus.call(listRequest, QDBus::Block, 1000);
++    m_layouts.clear();
++    if (listReply.type() == QDBusMessage::ReplyMessage && !listReply.arguments().isEmpty()) {
++        const QDBusArgument &arg = listReply.arguments().constFirst().value<QDBusArgument>();
++        arg.beginArray();
++        while (!arg.atEnd()) {
++            QString name;
++            QString variant;
++            QString displayName;
++            arg.beginStructure();
++            arg >> name >> variant >> displayName;
++            arg.endStructure();
++            m_layouts.append(name);
++        }
++        arg.endArray();
++    } else {
++        qWarning() << "LayoutSync: failed to get keyboard layouts" << listReply.errorMessage();
++    }
++
++    QDBusMessage layoutRequest = QDBusMessage::createMethodCall(QString::fromLatin1(s_service),
++                                                                QString::fromLatin1(s_path),
++                                                                QString::fromLatin1(s_interface),
++                                                                QStringLiteral("getLayout"));
++    QDBusMessage layoutReply = bus.call(layoutRequest, QDBus::Block, 1000);
++    int index = 0;
++    if (layoutReply.type() == QDBusMessage::ReplyMessage && !layoutReply.arguments().isEmpty()) {
++        index = layoutReply.arguments().constFirst().toInt();
++    }
++    updateLocaleForIndex(index);
++}
++
++void LayoutSync::onLayoutChanged(uint index)
++{
++    updateLocaleForIndex(static_cast<int>(index));
++}
++
++void LayoutSync::onLayoutListChanged()
++{
++    refresh();
++}
++
++void LayoutSync::updateLocaleForIndex(int index)
++{
++    if (index < 0 || index >= m_layouts.size()) {
++        return;
++    }
++    const QString locale = localeForLayout(m_layouts.at(index));
++    if (locale.isEmpty() || locale == m_locale) {
++        return;
++    }
++    m_locale = locale;
++    Q_EMIT localeChanged();
++}
++
++QString LayoutSync::localeForLayout(const QString &layout)
++{
++    static const QHash<QString, QString> layoutLocales = {
++        {QStringLiteral("us"), QStringLiteral("en_US")},
++        {QStringLiteral("ru"), QStringLiteral("ru_RU")},
++        {QStringLiteral("gb"), QStringLiteral("en_GB")},
++        {QStringLiteral("de"), QStringLiteral("de_DE")},
++        {QStringLiteral("fr"), QStringLiteral("fr_FR")},
++        {QStringLiteral("es"), QStringLiteral("es_ES")},
++        {QStringLiteral("it"), QStringLiteral("it_IT")},
++        {QStringLiteral("pt"), QStringLiteral("pt_PT")},
++        {QStringLiteral("ua"), QStringLiteral("uk_UA")},
++        {QStringLiteral("by"), QStringLiteral("be_BY")},
++        {QStringLiteral("pl"), QStringLiteral("pl_PL")},
++        {QStringLiteral("tr"), QStringLiteral("tr_TR")},
++        {QStringLiteral("cz"), QStringLiteral("cs_CZ")},
++        {QStringLiteral("sk"), QStringLiteral("sk_SK")},
++        {QStringLiteral("se"), QStringLiteral("sv_SE")},
++        {QStringLiteral("no"), QStringLiteral("nb_NO")},
++        {QStringLiteral("dk"), QStringLiteral("da_DK")},
++        {QStringLiteral("fi"), QStringLiteral("fi_FI")},
++        {QStringLiteral("nl"), QStringLiteral("nl_NL")},
++        {QStringLiteral("jp"), QStringLiteral("ja_JP")},
++        {QStringLiteral("kr"), QStringLiteral("ko_KR")},
++        {QStringLiteral("cn"), QStringLiteral("zh_CN")},
++        {QStringLiteral("tw"), QStringLiteral("zh_TW")},
++        {QStringLiteral("ara"), QStringLiteral("ar_AR")},
++    };
++    return layoutLocales.value(layout);
++}
+diff --git a/src/layoutsync.h b/src/layoutsync.h
+new file mode 100644
+index 0000000..f6a7c75
+--- /dev/null
++++ b/src/layoutsync.h
+@@ -0,0 +1,35 @@
++// SPDX-FileCopyrightText: 2026 EVE 1470D Linux contributors
++// SPDX-License-Identifier: GPL-3.0-or-later
++
++#pragma once
++
++#include <QObject>
++#include <QString>
++#include <QStringList>
++
++class LayoutSync : public QObject
++{
++    Q_OBJECT
++    Q_PROPERTY(QString locale READ locale NOTIFY localeChanged)
++
++public:
++    explicit LayoutSync(QObject *parent = nullptr);
++    QString locale() const { return m_locale; }
++
++public Q_SLOTS:
++    void refresh();
++
++Q_SIGNALS:
++    void localeChanged();
++
++private Q_SLOTS:
++    void onLayoutChanged(uint index);
++    void onLayoutListChanged();
++
++private:
++    void updateLocaleForIndex(int index);
++    static QString localeForLayout(const QString &layout);
++
++    QStringList m_layouts;
++    QString m_locale;
++};
+diff --git a/src/main.cpp b/src/main.cpp
+index 1965369..116cd49 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -15,6 +15,7 @@
+ #include <QDir>
+ #include <QGuiApplication>
+ #include <QQmlApplicationEngine>
++#include <QQmlContext>
+ #include <QQuickWindow>
+ #include <QWindow>
+ #include <QtWaylandClient/private/qwaylandwindow_p.h>
+@@ -22,6 +23,7 @@
+ 
+ #include "plasmakeyboardsettings.h"
+ #include "qwaylandinputpanelshellintegration_p.h"
++#include "layoutsync.h"
+ 
+ #include <plasma_keyboard_version.h>
+ 
+@@ -118,6 +120,8 @@ int main(int argc, char **argv)
+ 
+     QQmlApplicationEngine view;
+     KLocalization::setupLocalizedContext(&view);
++    LayoutSync layoutSync;
++    view.rootContext()->setContextProperty(QStringLiteral("layoutSync"), &layoutSync);
+     QObject::connect(&view, &QQmlApplicationEngine::objectCreated, &application, [](QObject *object) {
+         auto window = qobject_cast<QWindow *>(object);
+         if (!initPanelIntegration(window)) {
+diff --git a/src/qml/main.qml b/src/qml/main.qml
+index bbbe75d..a8825d7 100644
+--- a/src/qml/main.qml
++++ b/src/qml/main.qml
+@@ -143,9 +143,22 @@ InputPanelWindow {
+                 }
+             }
+ 
++            Connections {
++                target: layoutSync
++                function onLocaleChanged() {
++                    inputPanel.updateLocales();
++                    if (layoutSync.locale.length > 0) {
++                        VirtualKeyboardSettings.locale = layoutSync.locale;
++                    }
++                }
++            }
++
+             Component.onCompleted: {
+                 VirtualKeyboardSettings.styleName = "Breeze";
+                 inputPanel.updateLocales();
++                if (layoutSync.locale.length > 0) {
++                    VirtualKeyboardSettings.locale = layoutSync.locale;
++                }
+             }
+         }
+     }

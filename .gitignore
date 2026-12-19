@@ -1,0 +1,15 @@
+# Python/build artifacts
+__pycache__/
+*.py[cod]
+build/
+*.o
+
+# Vendor firmware / driver archive (proprietary, never commit)
+*.fw
+*.sys
+*.zip
+SileadTouch.sys
+
+# Local editor/OS files
+.DS_Store
+*.swp

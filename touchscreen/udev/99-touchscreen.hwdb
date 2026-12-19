@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Digma EVE 1470D / ES1278EW (Silead MSSL1680, official Digma firmware).
+# The coordinate ranges and the libinput calibration matrix below were
+# verified on the device. Do not apply them to a different panel/firmware
+# without recalibrating.
+evdev:name:silead_ts:*
+ EVDEV_ABS_00=0:1726:1
+ EVDEV_ABS_01=0:1150:1
+ EVDEV_ABS_35=0:1726:1
+ EVDEV_ABS_36=0:1150:1
+ LIBINPUT_CALIBRATION_MATRIX=0 1 0 -1 0 1

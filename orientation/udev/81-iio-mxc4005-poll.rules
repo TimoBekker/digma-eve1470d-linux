@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Make iio-sensor-proxy use its polling accelerometer path for the MXC6655
+# (bound to the mxc4005 IIO driver on this tablet). The default buffered IIO
+# path did not produce AccelerometerOrientation here.
+SUBSYSTEM=="iio", ATTR{name}=="mxc4005", ENV{IIO_SENSOR_PROXY_TYPE}="iio-poll-accel"

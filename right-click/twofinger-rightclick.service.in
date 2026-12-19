@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[Unit]
+Description=Two-finger tap right click for the touchscreen
+After=multi-user.target
+
+[Service]
+Type=simple
+Environment=XDG_RUNTIME_DIR=@RUNTIME_DIR@
+Environment=DBUS_SESSION_BUS_ADDRESS=unix:path=@RUNTIME_DIR@/bus
+Environment=WAYLAND_DISPLAY=@WAYLAND_DISPLAY@
+ExecStart=/usr/bin/python3 -u /usr/local/bin/two_finger_tap_rightclick.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
