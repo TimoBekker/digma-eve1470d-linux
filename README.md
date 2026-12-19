@@ -22,6 +22,7 @@ unchanged on another panel without checking the coordinates.
 | [`touchscreen/`](touchscreen/README.md) | Extract and install the official Digma Silead firmware, and install the matching udev/libinput calibration. |
 | [`orientation/`](orientation/README.md) | Make `iio-sensor-proxy` poll the MXC6655 accelerometer and configure KWin output auto-rotation. |
 | [`virtual-keyboard/`](virtual-keyboard/README.md) | A small Plasma Keyboard patch so the on-screen keyboard follows the system XKB layout. |
+| [`login-screen/`](login-screen/README.md) | Give the SDDM Wayland greeter its own virtual keyboard and auto-rotation configuration. |
 | [`right-click/`](right-click/README.md) | Two-finger-tap right click for applications that do not provide a touch context menu (for example, Dolphin). |
 
 ## Install order
@@ -46,7 +47,10 @@ sudo ./orientation/install.sh
 ./virtual-keyboard/configure-kwin.sh
 # Enable the needed keyboard languages, see virtual-keyboard/README.md.
 
-# 4. Two-finger right click
+# 4. SDDM login screen
+sudo ./login-screen/install.sh
+
+# 5. Two-finger right click
 sudo apt install python3-evdev
 sudo ./right-click/install.sh "$USER"
 ```
@@ -70,6 +74,11 @@ A reboot after the firmware and udev changes is recommended.
   KDE release may need the patch rebased. It follows the system XKB layout;
   switching language with the keyboard's own popup does not change the system
   layout.
+- The SDDM greeter runs KWin as the `sddm` user, with its own configuration in
+  `/var/lib/sddm/.config/`. The user's KWin input-method, tablet-mode, and
+  output-rotation settings do not apply there. The [`login-screen/`](login-screen/README.md)
+  component configures the stock Plasma Keyboard and tablet/auto-rotation for
+  that separate session.
 - The scripts that modify system files need root. Read them before running.
 - The repository authors are not affiliated with Digma or KDE.
 
